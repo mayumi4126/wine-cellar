@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Wine Cellar</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #f8f5f0; color: #2a1a08; }
+  #header { background: #fff; border-bottom: 1px solid #e8e0d4; padding: 16px 16px 0; position: sticky; top: 0; z-index: 100; }
+  #header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  .header-title { font-family: Georgia, serif; font-size: 22px; color: #2a1a08; }
+  .header-sub { color: #C9A140; font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase; margin-bottom: 2px; }
+  .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn { border: none; padding: 7px 14px; font-size: 11px; letter-spacing: 0.08em; cursor: pointer; border-radius: 2px; }
+  .btn-outline { background: #fff; border: 1px solid #ddd; color: #666; }
+  .btn-toggle { background: #fff; border: 1px solid #ddd; color: #999; padding: 6px 10px; font-size: 11px; cursor: pointer; }
+  .btn-toggle.active { background: #2a1a08; color: #C9A140; border-color: #2a1a08; }
+  .toggle-group { display: flex; border: 1px solid #ddd; border-radius: 2px; overflow: hidden; }
+  .toggle-group .btn-toggle { border: none; border-radius: 0; }
+  #add-btn { background: #2a1a08; color: #C9A140; padding: 7px 14px; font-size: 11px; letter-spacing: 0.08em; cursor: pointer; border-radius: 2px; border: none; -webkit-tap-highlight-color: transparent; }
+  #tabs { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tab { background: transparent; border: none; border-bottom: 2px solid transparent; color: #aaa; padding: 8px 12px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+  .tab.active { border-bottom-color: #8B1A1A; color: #8B1A1A; }
+  #content { padding: 16px; }
+  #card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .wine-card { background: #fff; border: 1px solid #e0d4c0; border-radius: 2px; overflow: hidden; cursor: pointer; transition: opacity 0.3s; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .wine-card.drank { opacity: 0.45; }
+  .card-photo { height: 160px; background: #f0ede4; position: relative; overflow: hidden; }
+  .card-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .wine-card.drank .card-photo img { filter: grayscale(100%); }
+  .no-photo { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 36px; color: #ccc; }
+  .type-badge { position: absolute; top: 8px; left: 8px; color: #fff; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; padding: 2px 7px; }
+  .drank-overlay { position: absolute; inset: 0; background: rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center; font-size: 32px; color: #888; }
+  .card-info { padding: 10px 10px 6px; }
+  .card-name { font-family: Georgia, serif; font-size: 12px; font-weight: 600; color: #2a1a08; line-height: 1.3; margin-bottom: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .card-meta { font-size: 10px; margin-bottom: 5px; }
+  .card-desc { font-size: 10px; color: #6a5a40; line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; min-height: 42px; }
+  .card-bottom { border-top: 1px solid #f0ede4; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .card-hint { color: #ccc; font-size: 9px; }
+  .btn-drank { background: transparent; font-size: 9px; padding: 2px 7px; cursor: pointer; border-radius: 1px; }
+  #list-view { background: #fff; border: 1px solid #e8e0d4; border-radius: 2px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead tr { background: #2a1a08; }
+  th { padding: 10px; color: #C9A140; font-size: 10px; letter-spacing: 0.1em; text-align: left; font-weight: 600; white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid #f0ede4; vertical-align: middle; }
+  tr.drank-row td { opacity: 0.45; }
+  tr.drank-row img { filter: grayscale(100%); }
+  td img { width: 38px; height: 38px; object-fit: cover; border-radius: 1px; }
+  .td-type-badge { font-size: 9px; font-weight: 700; padding: 2px 6px; color: #fff; }
+  #empty { text-align: center; padding: 60px 20px; color: #ccc; }
+  #empty .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  #empty p { font-family: Georgia, serif; font-size: 15px; color: #bbb; margin-bottom: 6px; }
+  #loading-bar { background: #fff8ec; border-bottom: 1px solid #e8d4a0; padding: 8px 16px; font-size: 11px; color: #8a6a20; display: none; }
+  #error-bar { background: #fff0f0; border-bottom: 1px solid #ffcccc; padding: 8px 16px; font-size: 11px; color: #cc4444; display: none; }
+  #footer { border-top: 1px solid #e8e0d4; padding: 10px 16px; display: flex; gap: 16px; color: #bbb; font-size: 10px; background: #fff; }
+  @media print {
+    #header-actions, #tabs, .btn-drank, .card-hint { display: none !important; }
+    body { background: white; }
+    #header { position: static; }
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="header-top">
+    <div>
+      <div class="header-sub">Private Cellar</div>
+      <div class="header-title">My Wine Cellar</div>
+    </div>
+    <div class="header-actions" id="header-actions">
+      <div class="toggle-group">
+        <button class="btn-toggle active" id="btn-card" onclick="setView('card')">▦ カード</button>
+        <button class="btn-toggle" id="btn-list" onclick="setView('list')">☰ 一覧</button>
+      </div>
+      <button class="btn btn-outline" onclick="window.print()">🖨 印刷</button>
+      <input type="file" id="file-input" accept="image/*" multiple style="display:none" onchange="handleFiles(this.files)">
+      <input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none" onchange="handleFiles(this.files)">
+      <button id="add-btn" onclick="document.getElementById('camera-input').click()" style="background:#2a1a08;color:#C9A140;padding:7px 12px;font-size:11px;border:none;border-radius:2px;cursor:pointer;">📷 撮影</button>
+      <button id="add-btn2" onclick="document.getElementById('file-input').click()" style="background:#fff;color:#2a1a08;padding:7px 12px;font-size:11px;border:1px solid #ddd;border-radius:2px;cursor:pointer;">🖼 ライブラリ</button>
+    </div>
+  </div>
+  <div id="tabs"></div>
+</div>
+
+<div id="loading-bar">📷 ラベルを読み取り中…</div>
+<div id="error-bar"></div>
+
+<div id="content">
+  <div id="empty">
+    <div class="empty-icon">🍷</div>
+    <p>セラーはまだ空です</p>
+    <small>「＋ 追加」からラベルの写真を追加してください</small>
+  </div>
+  <div id="card-grid" style="display:none"></div>
+  <div id="list-view" style="display:none">
+    <table>
+      <thead><tr>
+        <th>写真</th><th>ワイン名</th><th>種類</th><th>年</th><th>産地</th><th>飲み頃</th><th></th>
+      </tr></thead>
+      <tbody id="list-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="footer">
+  <span id="foot-total">計 0 本</span>
+  <span id="foot-remaining">残 0 本</span>
+  <span id="foot-drank">飲み済み 0 本</span>
+</div>
+
+<script>
+const TYPE_COLORS = { '赤':'#8B1A1A','白':'#7a6a3a','泡':'#2a6a7a','ロゼ':'#b04060','その他':'#666' };
+const STORAGE_KEY = 'wine-cellar-v1';
+let wines = [];
+let currentFilter = 'すべて';
+let currentView = 'card';
+let flippedCards = {};
+
+function load() {
+  try { wines = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { wines = []; }
+  render();
+}
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(wines)); } catch(e) {
+    document.getElementById('error-bar').textContent = 'ストレージ容量不足です。古いワインを削除してください。';
+    document.getElementById('error-bar').style.display = 'block';
+  }
+}
+
+async function handleFiles(files) {
+  if (!files || !files.length) return;
+  const loadingBar = document.getElementById('loading-bar');
+  const errorBar = document.getElementById('error-bar');
+  errorBar.style.display = 'none';
+  loadingBar.style.display = 'block';
+
+  for (const file of Array.from(files)) {
+    try {
+      const base64 = await toBase64(file);
+      const photoUrl = 'data:' + file.type + ';base64,' + base64;
+
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: file.type, data: base64 } },
+              { type: 'text', text: 'このワインのラベルを読み取り、以下のJSON形式のみで返答してください。余計な文字は一切不要です。\n{"name":"ワイン名（生産者名＋ワイン名）","vintage":2019,"type":"赤 or 白 or 泡 or ロゼ or その他","region":"産地（国・地域）","description":"このワインの特徴を2〜3文で","drinkingWindow":"飲み頃の目安"}\n読み取れない項目はnullにしてください。' }
+            ]
+          }]
+        })
+      });
+
+      const data = await res.json();
+      const text = (data.content || []).map(function(c) { return c.text || ''; }).join('');
+      let info = {};
+      try { info = JSON.parse(text.replace(/```json|```/g, '').trim()); } catch {}
+
+      wines.unshift({
+        id: Date.now() + Math.random(),
+        photo: photoUrl,
+        name: info.name || '名称不明',
+        vintage: info.vintage || null,
+        type: info.type || 'その他',
+        region: info.region || null,
+        description: info.description || '',
+        drinkingWindow: info.drinkingWindow || '',
+        drank: false
+      });
+      save();
+      render();
+    } catch(e) {
+      errorBar.textContent = 'エラー: ' + e.message;
+      errorBar.style.display = 'block';
+    }
+  }
+
+  loadingBar.style.display = 'none';
+  document.getElementById('file-input').value = '';
+}
+
+function toBase64(file) {
+  return new Promise(function(res, rej) {
+    var r = new FileReader();
+    r.onload = function() { res(r.result.split(',')[1]); };
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+function toggleDrank(id) {
+  wines = wines.map(function(w) { return w.id == id ? Object.assign({}, w, {drank: !w.drank}) : w; });
+  save(); render();
+}
+
+function toggleFlip(id) {
+  flippedCards[id] = !flippedCards[id];
+  render();
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('btn-card').classList.toggle('active', v === 'card');
+  document.getElementById('btn-list').classList.toggle('active', v === 'list');
+  render();
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  render();
+}
+
+function getFiltered() {
+  return wines.filter(function(w) {
+    if (currentFilter === 'すべて') return !w.drank;
+    if (currentFilter === '飲み済み') return w.drank;
+    return w.type === currentFilter && !w.drank;
+  });
+}
+
+function getCounts() {
+  return {
+    'すべて': wines.filter(function(w){return !w.drank;}).length,
+    '赤': wines.filter(function(w){return w.type==='赤'&&!w.drank;}).length,
+    '白': wines.filter(function(w){return w.type==='白'&&!w.drank;}).length,
+    '泡': wines.filter(function(w){return w.type==='泡'&&!w.drank;}).length,
+    'ロゼ': wines.filter(function(w){return w.type==='ロゼ'&&!w.drank;}).length,
+    '飲み済み': wines.filter(function(w){return w.drank;}).length
+  };
+}
+
+function render() {
+  var list = getFiltered();
+  var c = getCounts();
+  var tabs = ['すべて','赤','白','泡','ロゼ','飲み済み'];
+
+  document.getElementById('tabs').innerHTML = tabs.map(function(t) {
+    return '<button class="tab' + (currentFilter===t?' active':'') + '" onclick="setFilter(\'' + t + '\')">' + t + ' ' + (c[t]||0) + '</button>';
+  }).join('');
+
+  document.getElementById('foot-total').textContent = '計 ' + wines.length + ' 本';
+  document.getElementById('foot-remaining').textContent = '残 ' + wines.filter(function(w){return !w.drank;}).length + ' 本';
+  document.getElementById('foot-drank').textContent = '飲み済み ' + wines.filter(function(w){return w.drank;}).length + ' 本';
+
+  document.getElementById('empty').style.display = wines.length === 0 ? 'block' : 'none';
+  if (wines.length === 0) {
+    document.getElementById('card-grid').style.display = 'none';
+    document.getElementById('list-view').style.display = 'none';
+    return;
+  }
+
+  if (currentView === 'card') {
+    document.getElementById('card-grid').style.display = 'grid';
+    document.getElementById('list-view').style.display = 'none';
+    document.getElementById('card-grid').innerHTML = list.map(function(w) {
+      var col = TYPE_COLORS[w.type] || '#666';
+      var isFlipped = flippedCards[w.id];
+      var desc = isFlipped ? (w.drinkingWindow || '飲み頃情報なし') : (w.description || '説明なし');
+      var hint = isFlipped ? '← 説明' : '飲み頃 →';
+      return '<div class="wine-card' + (w.drank?' drank':'') + '" onclick="toggleFlip(' + w.id + ')">' +
+        '<div class="card-photo">' +
+        (w.photo ? '<img src="' + w.photo + '" alt="">' : '<div class="no-photo">🍷</div>') +
+        '<div class="type-badge" style="background:' + (w.drank?'#aaa':col) + '">' + w.type + '</div>' +
+        (w.drank ? '<div class="drank-overlay">✓</div>' : '') +
+        '</div>' +
+        '<div class="card-info">' +
+        '<div class="card-name">' + w.name + '</div>' +
+        '<div class="card-meta" style="color:' + (w.drank?'#bbb':col) + '">' + (w.vintage?w.vintage+'年':'年不明') + (w.region?' · '+w.region:'') + '</div>' +
+        '<div class="card-desc">' + desc + '</div>' +
+        '</div>' +
+        '<div class="card-bottom">' +
+        '<span class="card-hint">' + hint + '</span>' +
+        '<button class="btn-drank" onclick="event.stopPropagation();toggleDrank(' + w.id + ')" style="border:1px solid ' + (w.drank?'#ccc':col) + ';color:' + (w.drank?'#999':col) + '">' + (w.drank?'戻す':'飲んだ') + '</button>' +
+        '</div></div>';
+    }).join('');
+  } else {
+    document.getElementById('card-grid').style.display = 'none';
+    document.getElementById('list-view').style.display = 'block';
+    document.getElementById('list-body').innerHTML = list.map(function(w, i) {
+      var col = TYPE_COLORS[w.type] || '#666';
+      return '<tr class="' + (w.drank?'drank-row':'') + '" style="background:' + (i%2===0?'#fff':'#fdf9f4') + '">' +
+        '<td>' + (w.photo?'<img src="'+w.photo+'" alt="">':'🍷') + '</td>' +
+        '<td style="font-family:Georgia,serif;color:#2a1a08;font-size:12px;line-height:1.3">' + w.name + '</td>' +
+        '<td><span class="td-type-badge" style="background:' + (w.drank?'#aaa':col) + '">' + w.type + '</span></td>' +
+        '<td style="color:#8a6a40;white-space:nowrap">' + (w.vintage||'—') + '</td>' +
+        '<td style="color:#6a5a40">' + (w.region||'—') + '</td>' +
+        '<td style="color:#8a7a60;font-size:10px">' + (w.drinkingWindow||'—') + '</td>' +
+        '<td><button class="btn-drank" onclick="toggleDrank(' + w.id + ')" style="border:1px solid ' + (w.drank?'#ccc':col) + ';color:' + (w.drank?'#999':col) + '">' + (w.drank?'戻す':'飲んだ') + '</button></td>' +
+        '</tr>';
+    }).join('');
+  }
+}
+
+load();
+</script>
+</body>
+</html>
